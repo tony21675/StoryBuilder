@@ -51,7 +51,7 @@ from builder.scene_state_update import (
     merge_saved_scene_state,
 )
 from builder.novel_git_sync import inspect_novel_repository, sync_novel_repository, NovelGitSyncError
-from minimal_writer import (
+from builder.writer_helpers import (
     load_model_for_writing, write_from_prompt, build_author_required_direction_prompt,
     build_single_scene_scope_prompt, build_rewrite_scene_prompt, build_continue_prompt,
     build_revision_prompt, build_location_context_prompt,
