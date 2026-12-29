@@ -120,6 +120,37 @@ class PromptTraceTests(unittest.TestCase):
             stored = trace.data["system_prompts"][trace.primary_system_prompt_id]
             self.assertEqual(stored["role"], "state_main_plot_summary")
 
+    def test_role_system_prompts_are_classified_without_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            planner = PromptTrace(
+                chapter=1,
+                scene=1,
+                model_path="qwen.gguf",
+                current_state={},
+                reference_files=[],
+                contract={},
+                scene_direction="",
+                author_guidance="",
+                system_prompt="You are StoryBuilder's scene planner.\nPlan one scene.",
+                path=Path(tmp) / "planner.json",
+            )
+            writer = PromptTrace(
+                chapter=1,
+                scene=1,
+                model_path="gemma.gguf",
+                current_state={},
+                reference_files=[],
+                contract={},
+                scene_direction="",
+                author_guidance="",
+                system_prompt="You are StoryBuilder's manuscript-writing assistant.\nWrite prose.",
+                path=Path(tmp) / "writer.json",
+            )
+            planner_prompt = planner.data["system_prompts"][planner.primary_system_prompt_id]
+            writer_prompt = writer.data["system_prompts"][writer.primary_system_prompt_id]
+            self.assertEqual(planner_prompt["role"], "scene_planner")
+            self.assertEqual(writer_prompt["role"], "scene_writer")
+
     def test_session_roles_can_distinguish_planner_from_writer(self):
         with tempfile.TemporaryDirectory() as tmp:
             trace = self.make_trace(Path(tmp) / "prompt_trace.json")
