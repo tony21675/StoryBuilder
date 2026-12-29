@@ -16,6 +16,10 @@ from PySide6.QtGui import QTextCursor
 import writer_qt
 from builder.novel_creator import create_novel_package
 from builder.writer_continuity import previous_saved_scene
+from builder.writer_instructions import (
+    build_planner_system_prompt,
+    build_writer_system_prompt,
+)
 
 
 class WriterQtTests(unittest.TestCase):
@@ -139,6 +143,57 @@ class WriterQtTests(unittest.TestCase):
         self.assertEqual(trace.data["inputs"]["scene_direction"], "existing direction")
         self.assertEqual(trace.data["inputs"]["author_guidance"], "Required event")
         self.assertIn("story_bible.json", [item["name"] for item in trace.data["inputs"]["reference_files"]])
+
+    def test_minimal_writer_context_keeps_novel_writing_preferences(self):
+        self.window.novel_picker.setCurrentText(self.package.name)
+        self.window.chapter_picker.setCurrentText("Chapter 01")
+        self.window.scene_picker.setCurrentText("Scene 01")
+        with patch.object(
+            writer_qt, "load_story_bible",
+            return_value={
+                "creative_direction": {
+                    "genres": ["Crime"],
+                    "moods": ["Gritty"],
+                    "audience": "Adult",
+                    "explicit_adult_content": False,
+                },
+                "writing_preferences": "Use straightforward, natural prose.",
+            },
+        ):
+            prompt = self.window._writer_context(
+                "Chapter 01, Scene 01\nA normal school day.",
+                "minimal",
+            )
+        self.assertIn("Use straightforward, natural prose.", prompt)
+        self.assertIn("Crime guidance:", prompt)
+        self.assertIn("Gritty", prompt)
+        self.assertIn("ONE-SCENE SCOPE", prompt)
+
+    def test_same_loaded_role_clears_context_before_next_task(self):
+        model = Path("/models/gemma.gguf")
+        self.window.loaded_model = model
+        self.window.loaded_system_prompt = build_writer_system_prompt()
+        with patch.object(self.window, "_engine_ready", return_value=True):
+            with patch.object(self.window.engine, "clear_context") as clear_context:
+                with patch.object(writer_qt, "load_model_for_writing") as load_model:
+                    self.window._ensure_role_model(model, "writer")
+        clear_context.assert_called_once_with()
+        load_model.assert_not_called()
+
+    def test_switching_role_reloads_same_model_with_different_system_prompt(self):
+        model = Path("/models/qwen.gguf")
+        self.window.loaded_model = model
+        self.window.loaded_system_prompt = build_writer_system_prompt()
+        with patch.object(self.window, "_engine_ready", return_value=True):
+            with patch.object(writer_qt, "load_model_for_writing") as load_model:
+                self.window._ensure_role_model(model, "planner")
+        load_model.assert_called_once_with(
+            self.window.engine,
+            model,
+            system_prompt=build_planner_system_prompt(),
+        )
+        self.assertEqual(self.window.loaded_model, model)
+        self.assertEqual(self.window.loaded_system_prompt, build_planner_system_prompt())
 
     def test_writer_context_uses_resolved_scene_for_author_required_beats(self):
         self.window.novel_picker.setCurrentText(self.package.name)
