@@ -170,3 +170,11 @@ The first focused implementation of the rebuild audit is now on `main`:
 - Added tests for role contracts, shared novel guidance, Minimal-path preferences, context clearing, role switching, and trace prompt capture/classification.
 
 This is an initial code repair, not the completed Writing Guide or quality-review system. Do not treat generic sample prose as approved voice calibration. The audit remains open until the test suite and live desktop validation pass.
+
+
+### Verification
+
+- GitHub Actions **StoryBuilder checks #918** passed on December 29, 2026.
+- The workflow compiled the application and builder modules, then ran **820 unit tests**. Result: `OK`.
+- This includes the new instruction-contract, Minimal-context, role-switching, local-session-clearing, and trace-capture regression tests.
+- Live desktop generation with the installed local models has not yet been tested. CI success does not replace that check.
