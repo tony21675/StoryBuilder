@@ -24,6 +24,12 @@ from builder.openrouter import (
     load_openrouter_api_key, save_openrouter_api_key, delete_openrouter_api_key,
     save_cached_openrouter_models,
 )
+from builder.mainframe_model import (
+    MainframeModelConfig,
+    is_mainframe_model_selection,
+    mainframe_model_is_configured,
+    mainframe_model_selection,
+)
 from builder.model_preferences import load_model_roles, resolve_model_roles, save_model_roles
 from builder.novel_browser import list_novel_packages, list_scene_chapters, list_scene_files
 from builder.scene_preparation import build_scene_preparation_prompt, apply_author_required_beats, scene_number_from_label, resolve_scene_preparation_target
@@ -548,6 +554,13 @@ class WriterQtWindow(QMainWindow):
                 if model_id:
                     label = f"OpenRouter · {item.get('name') or model_id} [{model_id}]"
                     self.models[label] = openrouter_model_selection(model_id)
+        if mainframe_model_is_configured():
+            try:
+                mainframe_id = MainframeModelConfig.load().model_id
+                label = f"Mainframe · Qwen [{mainframe_id}]"
+                self.models[label] = mainframe_model_selection(mainframe_id)
+            except Exception:
+                pass
         labels = list(self.models)
         self.writer_picker.clear()
         self.planner_picker.clear()
@@ -579,7 +592,11 @@ class WriterQtWindow(QMainWindow):
         for role, picker in (("planner", self.planner_picker), ("writer", self.writer_picker)):
             value = self.models.get(picker.currentText())
             if value is not None:
-                roles[role] = str(value) if is_openrouter_selection(value) else Path(value).name
+                roles[role] = (
+                    str(value)
+                    if is_openrouter_selection(value) or is_mainframe_model_selection(value)
+                    else Path(value).name
+                )
         save_model_roles(planner=roles.get("planner", ""), writer=roles.get("writer", ""))
 
     def load_writer(self):
@@ -986,7 +1003,7 @@ class WriterQtWindow(QMainWindow):
         try:
             requested_model = (
                 str(model_path)
-                if is_openrouter_selection(model_path)
+                if is_openrouter_selection(model_path) or is_mainframe_model_selection(model_path)
                 else Path(model_path).expanduser().resolve()
                 if model_path is not None
                 else getattr(self.engine, "model_path", None)
