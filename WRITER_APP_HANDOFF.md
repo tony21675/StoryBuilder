@@ -195,11 +195,29 @@ Write, Rewrite Scene, and Continue all use the same automatic context builder. F
 Automatic context does not dump every character card, every location, or the full Story Bible into every prompt. The Planner workflow is unchanged. Prompt traces continue to capture the assembled prompt locally for troubleshooting, with upload remaining manual.
 
 Regression coverage checks that the UI exposes only the single Write action, that Automatic retains novel guidance and relevant canon/relationships/character/location references, that unrelated character and location records are not pulled into the scene, and that Author's Direction and one-scene scope remain intact.
-## Live Writer validation and central-inference blocker (December 29, 2026)
+## Mainframe Qwen backend and live Writer validation (December 29, 2026)
 
-A controlled, no-save opening-scene validation case is maintained in the novel repository at `WRITER_LIVE_VALIDATION.md`. It isolates the manuscript Writer from the Planner and tests the opening of Chapter 1, Scene 1 with Tiffany, Maya, and Chloe as the only selected cast. It includes a fixed prompt, review criteria, and run-record fields. No generated output is to be saved or accepted automatically.
+A **Mainframe · Qwen** backend is now implemented in the PySide6 Writer.
 
-**The live model run has not yet been performed.** Review of the current `RoutedWriterEngine` shows only two backends: local `llama.cpp` on the computer running StoryBuilder, and OpenRouter. There is no mainframe HTTP inference backend in the Writer yet. Pointing `STORY_MODELS_DIR` at a network share would still run inference on the laptop and could transfer model pages over Wi-Fi; it is not central inference.
+- Added `builder/mainframe_model.py`: a managed SSH local-forward client for the existing mainframe Qwen OpenAI-compatible API.
+- `RoutedWriterEngine` now supports a distinct `mainframe:qwen` model selection alongside local GGUF and OpenRouter backends.
+- The tunnel binds only on laptop loopback (default `127.0.0.1:18091`) and forwards to the existing server loopback endpoint `127.0.0.1:8091`. The model is not exposed on the LAN or Tailscale interface.
+- SSH uses a fixed target and forward, strict host-key verification, a dedicated key file, no remote shell, no TTY, no agent forwarding, and no inherited SSH configuration/forwardings.
+- The model API key is read from a separate owner-only file. It is not written to Git, traces, or command arguments.
+- Requests are stateless and carry the correct Writer or Planner system prompt with each explicit prompt. No model weights are copied to the client.
+- The model option is shown only when the local per-laptop settings, SSH key, known-hosts file, and API key file pass validation. Failure is explicit; there is no fallback to a local model or OpenRouter.
+- The connector uses the Qwen inference endpoint only. It does not use the Evara central chat/session API, memory database, or central-memory SSH gateway.
 
-Before claiming that Laptop 3 or Laptop 5 uses the mainframe model, establish a secure, authenticated client route to the mainframe's approved model API, confirm the API contract and model(s) available for both Planner and Writer roles, and test the route without exposing a bare model port to the LAN or public internet. Do not use OpenRouter for this novel test without the author's explicit approval. Do not deploy to either laptop or change the mainframe listener as part of this preparation.
+**Use only the existing dedicated Qwen model-tunnel key already used by that laptop's approved Evara remote launcher. Do not use the central-memory gateway key:** that key is intentionally restricted and does not permit port forwarding. Laptop 3 and Laptop 5 must each use their own private key. Do not copy one laptop's key to the other. The connector does not create or authorize keys, edit `authorized_keys`, change sshd, change the Qwen service, or modify mainframe firewall/Tailscale settings.
 
+Per-laptop configuration is documented in `MAINFRAME_MODEL_CONNECTION.md`. The default settings path is `~/.config/storybuilder/mainframe.env`; the SSH private-key path must be populated with the exact existing key path on that laptop. The default forwarded port is `18091`, remote endpoint `127.0.0.1:8091`, model alias `qwen`, and API key file `~/.config/evara/llm-api-key`. Verify the actual Qwen model alias before use.
+
+### Verification
+
+- GitHub Actions [StoryBuilder checks #948](https://github.com/tony21675/StoryBuilder/actions/runs/52630165382) passed on December 29, 2026.
+- GitHub Actions [StoryBuilder tests #1432](https://github.com/tony21675/StoryBuilder/actions/runs/52630165344) passed on the same commit.
+- Both workflows compiled the application and ran **839 unit tests**, all passing. Coverage includes config-file security, SSH tunnel destination/binding/options, model readiness, streamed prompt/response behavior, interruption, backend routing, conditional model selector availability, and prompt-trace model identity.
+
+**Not yet live-configured or live-tested:** Laptop 3 and Laptop 5 have not been given the StoryBuilder settings file or selected for Mainframe Qwen. The exact per-device Qwen tunnel key path and the actual model alias still need to be verified on each laptop. No mainframe service, SSH authorization, firewall, or laptop has been changed by this repository work. No novel generation has been run or saved.
+
+A controlled no-save opening-scene validation case remains in the novel repository at `WRITER_LIVE_VALIDATION.md`. Once one laptop's approved model-tunnel credentials and local settings are verified, use that test with Chapter 1, Scene 1, the selected cast Tiffany/Maya/Chloe, and no save/sync. Do not treat generated output as accepted manuscript prose.
