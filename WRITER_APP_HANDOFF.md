@@ -110,7 +110,7 @@ The initial Qt build currently covers:
 - Independent Planner and Writer model selectors, saved model-role preferences, and on-demand loading.
 - Novel, chapter, and scene browsing, plus an author-selected multi-select scene cast.
 - Prepare Scene using the existing planner prompt builder and deterministic insertion of the exact Author's Direction under AUTHOR-REQUIRED BEATS.
-- Balanced, minimal, and full-context modes; streaming Write, Continue, confirmation-gated Rewrite, Stop, and New Session.
+- One Automatic Writer context mode; scene-relevant canon, character cards, locations, and continuity are selected by the app. Streaming Write, Continue, confirmation-gated Rewrite, Stop, and New Session.
 - ODT/TXT open and save, save-new-scene, confirmation-gated overwrite of a loaded selected scene, and chapter/finished-novel assembly.
 
 The port reuses existing model, scene-planning, character-context, Story Bible, manuscript, and document helpers. No Story Bible or manuscript schema migration is intended.
@@ -178,3 +178,19 @@ This is an initial code repair, not the completed Writing Guide or quality-revie
 - The workflow compiled the application and builder modules, then ran **820 unit tests**. Result: `OK`.
 - This includes the new instruction-contract, Minimal-context, role-switching, local-session-clearing, and trace-capture regression tests.
 - Live desktop generation with the installed local models has not yet been tested. CI success does not replace that check.
+## Single Automatic Writer context (December 29, 2026)
+
+The PySide6 Writer now exposes one **Write** action. The separate Balanced, Minimal, and Full buttons have been removed. The former Balanced behavior is the baseline for Automatic; the app chooses relevant supporting context rather than asking the author to pick a prompt-size profile.
+
+Write, Rewrite Scene, and Continue all use the same automatic context builder. For a selected novel it assembles:
+- The novel's existing Creative Direction and `writing_preferences`, alongside the shared Writer system instructions.
+- Available fixed-canon and established-relationship references.
+- Compact scene-focused character references for the author-selected scene cast, or for characters actually named in the active scene direction when no cast is selected.
+- Saved locations explicitly named in the active scene direction.
+- The immediately preceding accepted scene's continuity handoff when one exists; otherwise, a brief ending excerpt of up to 1,400 characters.
+- The existing scene-cast boundary, original Author's Direction, and one-scene scope.
+
+Automatic context does not dump every character card, every location, or the full Story Bible into every prompt. The Planner workflow is unchanged. Prompt traces continue to capture the assembled prompt locally for troubleshooting, with upload remaining manual.
+
+Regression coverage checks that the UI exposes only the single Write action, that Automatic retains novel guidance and relevant canon/relationships/character/location references, that unrelated character and location records are not pulled into the scene, and that Author's Direction and one-scene scope remain intact.
+
