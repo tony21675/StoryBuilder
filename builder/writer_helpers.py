@@ -218,9 +218,18 @@ def build_revision_prompt(selected_text: str, instruction: str) -> str:
     )
 
 
-def load_model_for_writing(engine: Any, model_path: str | Path) -> None:
-    """Load the selected local model without adding a writing system prompt."""
-    engine.start(model_path, system_prompt="")
+def load_model_for_writing(
+    engine: Any,
+    model_path: str | Path,
+    *,
+    system_prompt: str = "",
+) -> None:
+    """Load a model with its role-specific standing instructions.
+
+    The empty default preserves the legacy Tkinter Writer's existing behavior;
+    the PySide6 Writer supplies its explicit Planner or Writer contract.
+    """
+    engine.start(model_path, system_prompt=str(system_prompt or ""))
 
 
 def write_from_prompt(engine: Any, prompt: str, on_delta=None) -> str:
