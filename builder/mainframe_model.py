@@ -377,13 +377,16 @@ class MainframeModelEngine:
             raise MainframeModelError("SSH known-hosts file must be a regular file owned by this user.")
         if not Path(SSH_BINARY).is_file():
             raise MainframeModelError("OpenSSH is not installed at /usr/bin/ssh.")
+        api_key = _read_api_key(config.api_key_file)
+
+        # A role change restarts the same model with a different system prompt.
+        # Stop only our previous tunnel before checking whether the requested
+        # local bind port belongs to an unrelated process.
+        self.stop()
         if not self._port_is_available(config.local_port):
             raise MainframeModelError(
                 f"Local port {config.local_port} is already in use. StoryBuilder will not attach to an unknown service."
             )
-        api_key = _read_api_key(config.api_key_file)
-
-        self.stop()
         environment = {
             "HOME": str(Path.home()),
             "PATH": "/usr/bin:/bin",
