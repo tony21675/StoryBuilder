@@ -135,3 +135,18 @@ On December 29, 2026, the first focused repair was committed on `main`:
 - Preserved legacy Tkinter helper behavior by making the new system prompt parameter optional.
 
 New tests cover system-prompt behavior, Planner/Writer separation, Minimal-path guidance, and local session isolation. Test execution and live desktop validation are still required before this repair can be called complete.
+
+
+## 7. First repair implemented
+
+On December 29, 2026, the first focused repair was committed on `main`:
+
+- Added separate standing system contracts for the Planner and Writer.
+- Added shared assembly of the novel's Creative Direction and full writing preferences.
+- PySide6 tasks now clear the local model conversation before independent tasks; changing model roles restarts the selected model with the correct role prompt.
+- Minimal context now retains novel writing preferences and Creative Direction.
+- AI passage revisions now receive the same novel writing guidance as scene writing.
+- Prompt traces now capture and classify the actual role-specific system prompt.
+- Preserved legacy Tkinter helper behavior by making the new system prompt parameter optional.
+
+New tests cover system-prompt behavior, Planner/Writer separation, Minimal-path guidance, local session isolation, and prompt trace accuracy. Test execution and live desktop validation are still required before this repair can be called complete.
