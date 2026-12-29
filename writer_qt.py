@@ -999,7 +999,13 @@ class WriterQtWindow(QMainWindow):
                 contract={},
                 scene_direction=captured_direction,
                 author_guidance=captured_author,
-                system_prompt="" if model_path is not None else self.engine.system_prompt,
+                system_prompt=(
+                    build_planner_system_prompt()
+                    if role == "scene_planner"
+                    else build_writer_system_prompt()
+                    if role == "scene_writer"
+                    else getattr(self.engine, "system_prompt", "")
+                ),
             )
         except Exception:
             return None
