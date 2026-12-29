@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from builder.writer_instructions import (
     build_novel_writing_context,
+    load_novel_writing_guide,
     build_planner_system_prompt,
     build_writer_system_prompt,
 )
@@ -46,6 +49,32 @@ class WriterInstructionTests(unittest.TestCase):
         context = build_novel_writing_context({"writing_preferences": "  "})
         self.assertNotIn("HOW THIS NOVEL SHOULD READ", context)
         self.assertIn("Explicit adult content is not enabled", context)
+
+    def test_loads_complete_writing_guide_from_novel_root(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            package = Path(temp_dir)
+            guide_text = "# Writing Guide\n\nUse plain, natural prose.\n"
+            (package / "WRITING_GUIDE.md").write_text(guide_text, encoding="utf-8")
+            loaded = load_novel_writing_guide(package)
+        self.assertEqual(loaded, guide_text.strip())
+
+    def test_missing_or_unreadable_writing_guide_is_optional(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            package = Path(temp_dir)
+            self.assertEqual(load_novel_writing_guide(package), "")
+            (package / "WRITING_GUIDE.md").write_bytes(b"\\xff\\xfe\\xff")
+            self.assertEqual(load_novel_writing_guide(package), "")
+
+    def test_novel_context_includes_writing_guide_separately_from_preferences(self):
+        context = build_novel_writing_context(
+            {"writing_preferences": "Keep the opening relaxed."},
+            writing_guide="# Writing Guide\\n\\nAvoid ornamental prose.",
+        )
+        self.assertIn("NOVEL WRITING GUIDE", context)
+        self.assertIn("Avoid ornamental prose.", context)
+        self.assertIn("HOW THIS NOVEL SHOULD READ", context)
+        self.assertIn("Keep the opening relaxed.", context)
+
 
 
 if __name__ == "__main__":
