@@ -149,7 +149,7 @@ class WriterQtTests(unittest.TestCase):
         self.window.chapter_picker.setCurrentText("Chapter 01")
         self.window.scene_picker.setCurrentText("Scene 01")
         (self.package / "WRITING_GUIDE.md").write_text(
-            "# Taken at Dusk Writing Guide\\n\\nKeep the prose natural and grounded.",
+            "# Taken at Dusk Writing Guide\n\nKeep the prose natural and grounded.",
             encoding="utf-8",
         )
         with patch.object(
