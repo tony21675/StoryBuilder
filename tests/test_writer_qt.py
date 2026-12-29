@@ -144,7 +144,7 @@ class WriterQtTests(unittest.TestCase):
         self.assertEqual(trace.data["inputs"]["author_guidance"], "Required event")
         self.assertIn("story_bible.json", [item["name"] for item in trace.data["inputs"]["reference_files"]])
 
-    def test_minimal_writer_context_keeps_novel_writing_preferences(self):
+    def test_automatic_writer_context_includes_guidance_and_scene_relevant_references(self):
         self.window.novel_picker.setCurrentText(self.package.name)
         self.window.chapter_picker.setCurrentText("Chapter 01")
         self.window.scene_picker.setCurrentText("Scene 01")
@@ -158,16 +158,47 @@ class WriterQtTests(unittest.TestCase):
                     "explicit_adult_content": False,
                 },
                 "writing_preferences": "Use straightforward, natural prose.",
+                "canon_rules": ["Sarah’s letter remains sealed until Tony chooses to open it."],
+                "relationships": {"Beth and Tiffany": "They are close friends."},
+                "character_cards": [
+                    {
+                        "name": "Beth",
+                        "age": 18,
+                        "gender": "female",
+                        "role": "student",
+                        "voice": "Plain-spoken and direct.",
+                    },
+                    {
+                        "name": "Sarah",
+                        "age": 40,
+                        "gender": "female",
+                        "role": "mother",
+                    },
+                ],
+                "locations": {
+                    "Westfield High": "The public high school attended by the girls.",
+                    "Beth’s house": "A private family home.",
+                },
             },
         ):
             prompt = self.window._writer_context(
-                "Chapter 01, Scene 01\nA normal school day.",
-                "minimal",
+                "Chapter 01, Scene 01\nBeth arrives at Westfield High for a normal school day.",
             )
         self.assertIn("Use straightforward, natural prose.", prompt)
         self.assertIn("Crime guidance:", prompt)
         self.assertIn("Gritty", prompt)
+        self.assertIn("FIXED CANON", prompt)
+        self.assertIn("ESTABLISHED RELATIONSHIPS", prompt)
+        self.assertIn("[Beth]", prompt)
+        self.assertIn("Westfield High: The public high school", prompt)
+        self.assertNotIn("[Sarah]", prompt)
+        self.assertNotIn("Beth’s house:", prompt)
         self.assertIn("ONE-SCENE SCOPE", prompt)
+
+    def test_writer_exposes_one_automatic_write_action(self):
+        self.assertEqual(self.window.write_button.text(), "Write")
+        self.assertFalse(hasattr(self.window, "minimal_button"))
+        self.assertFalse(hasattr(self.window, "full_button"))
 
     def test_same_loaded_role_clears_context_before_next_task(self):
         model = Path("/models/gemma.gguf")
@@ -223,7 +254,6 @@ class WriterQtTests(unittest.TestCase):
             with patch.object(writer_qt, "build_scene_cast_boundary_prompt", side_effect=lambda prompt, _cast: prompt):
                 prompt = self.window._writer_context(
                     "Chapter 01, Scene 01\nA quiet opening.",
-                    "minimal",
                 )
         self.assertEqual(captured["direction"], "Tony reads Sarah's letter.")
         self.assertIn("Scene 01", prompt)
