@@ -185,6 +185,7 @@ The PySide6 Writer now exposes one **Write** action. The separate Balanced, Mini
 Write, Rewrite Scene, and Continue all use the same automatic context builder. For a selected novel it assembles:
 - The novel's existing Creative Direction and `writing_preferences`, alongside the shared Writer system instructions.
 - The selected novel's root-level `WRITING_GUIDE.md` is loaded in full and included as a distinct Writer-context section, followed by the existing Creative Direction and `writing_preferences`. The shared Writer system prompt defines its authority: the guide informs default craft but does not override the author's latest decision, fixed canon, protected boundaries, or current Author's Direction.
+- GitHub Actions [StoryBuilder checks #936](https://github.com/tony21675/StoryBuilder/actions/runs/52627333141) passed on December 29, 2026. The workflow compiled the application and ran **825 unit tests**, including Writing Guide loading, optional/missing-guide handling, Automatic context inclusion, and AI passage-revision inclusion.
 - Available fixed-canon and established-relationship references.
 - Compact scene-focused character references for the author-selected scene cast, or for characters actually named in the active scene direction when no cast is selected.
 - Saved locations explicitly named in the active scene direction.
