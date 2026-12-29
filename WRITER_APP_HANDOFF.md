@@ -153,3 +153,20 @@ The first focused implementation of the rebuild audit is now on `main`:
 - Added tests for the role contracts, shared novel guidance, Minimal-path preferences, and clearing/reloading sessions when tasks or roles change.
 
 This is an initial code repair, not the completed Writing Guide or quality-review system. Do not treat generic sample prose as approved voice calibration. The audit remains open until the test suite and live desktop validation pass.
+
+
+## Writer instruction and session-isolation repair (December 29, 2026)
+
+The first focused implementation of the rebuild audit is now on `main`:
+
+- Added `builder/writer_instructions.py` with separate, concise standing system prompts for Planner and Writer plus a shared novel writing-context builder.
+- The PySide6 Writer now loads the appropriate role prompt for the selected model. If the same model is switched between Planner and Writer roles, the model session is restarted with the correct role prompt.
+- Every new Qt Planner task, manuscript generation, continuation, rewrite, and AI passage revision begins with a clean local model context. Continue remains grounded by the text explicitly included from the visible draft, not hidden model history. OpenRouter remains stateless.
+- The ordinary Minimal context path now retains the novel's Creative Direction and full `writing_preferences`; it only omits optional broader reference context.
+- AI passage revision now receives the same combined novel writing guidance as normal scene writing.
+- Prompt traces now record the actual Writer or Planner system prompt, and the trace classifies these roles correctly. This closes a diagnostic gap where local calls previously appeared to have an empty system prompt in the trace.
+- The legacy Tkinter helper remains backward-compatible and still uses its existing empty system prompt unless explicitly supplied with one.
+- The system prompt is deliberately a neutral shared contract. It does not impose a novel-specific tense, POV, voice sample, or fixed mood. Those remain in novel guidance and the future author-approved Writing Guide.
+- Added tests for role contracts, shared novel guidance, Minimal-path preferences, context clearing, role switching, and trace prompt capture/classification.
+
+This is an initial code repair, not the completed Writing Guide or quality-review system. Do not treat generic sample prose as approved voice calibration. The audit remains open until the test suite and live desktop validation pass.
