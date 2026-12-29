@@ -13,13 +13,11 @@ import os
 from pathlib import Path
 import re
 import socket
-import ssl
 import stat
 import subprocess
 import threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -424,11 +422,16 @@ class MainframeModelEngine:
                     ready = True
                     break
             except urllib.error.HTTPError as exc:
-                if exc.code in (401, 403):
+                status_code = exc.code
+                exc.close()
+                if status_code in (401, 403):
                     self.stop()
                     raise MainframeModelError(
                         "Mainframe Qwen rejected the API key. Verify the private Evara model key file."
                     ) from None
+            except MainframeModelError:
+                self.stop()
+                raise
             except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException, UnicodeDecodeError, json.JSONDecodeError):
                 pass
             time.sleep(0.25)
@@ -658,6 +661,7 @@ class MainframeModelEngine:
             except urllib.error.HTTPError as exc:
                 status = "failed"
                 error_message = f"Mainframe Qwen returned HTTP {exc.code}."
+                exc.close()
                 raise MainframeModelError(error_message) from None
             except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
                 with self._interrupt_lock:
@@ -699,7 +703,11 @@ def mainframe_model_is_configured() -> bool:
         config = MainframeModelConfig.load()
         _validate_private_file(config.ssh_key_file, "Mainframe model SSH private key")
         _read_api_key(config.api_key_file)
-        info = config.known_hosts_file.stat()
-        return stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+        info = config.known_hosts_file.lstat()
+        return (
+            stat.S_ISREG(info.st_mode)
+            and not stat.S_ISLNK(info.st_mode)
+            and info.st_uid == os.getuid()
+        )
     except (OSError, MainframeModelError, ValueError):
         return False
