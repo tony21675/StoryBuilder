@@ -349,8 +349,8 @@ class WriterQtWindow(QMainWindow):
         controls = QHBoxLayout()
         self.write_button = QPushButton("Write")
         self.write_button.setToolTip(
-            "Automatically include the novel guide and the scene-relevant canon, "
-            "characters, locations, and continuity."
+            "Automatically include the novel’s saved writing preferences and the "
+            "scene-relevant canon, characters, locations, and continuity."
         )
         self.rewrite_button = QPushButton("Rewrite Scene")
         self.continue_button = QPushButton("Continue")
