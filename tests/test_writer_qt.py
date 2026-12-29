@@ -201,6 +201,51 @@ class WriterQtTests(unittest.TestCase):
         self.assertNotIn("Beth’s house:", prompt)
         self.assertIn("ONE-SCENE SCOPE", prompt)
 
+    def test_ai_passage_revision_includes_novel_writing_guide(self):
+        self.window.novel_picker.setCurrentText(self.package.name)
+        self.window.output_editor.setPlainText("A sentence to revise.")
+        cursor = self.window.output_editor.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        self.window.output_editor.setTextCursor(cursor)
+        (self.package / "WRITING_GUIDE.md").write_text(
+            "# Writing Guide\n\nAvoid ornamental prose.", encoding="utf-8"
+        )
+
+        class RequestDialog:
+            def __init__(self, _selected, _parent):
+                pass
+            def exec(self):
+                return writer_qt.QDialog.DialogCode.Accepted
+            @property
+            def use_ai(self):
+                return True
+            def instruction(self):
+                return "Keep this sentence clear."
+
+        captured = {}
+        def capture_task(task, *, label):
+            captured["task"] = task
+            captured["label"] = label
+
+        with patch.object(writer_qt, "RevisionRequestDialog", RequestDialog):
+            with patch.object(self.window, "selected_model", return_value=Path("/models/gemma.gguf")):
+                with patch.object(writer_qt, "load_story_bible", return_value={
+                    "writing_preferences": "Use straightforward prose.",
+                }):
+                    with patch.object(self.window, "run_task", side_effect=capture_task):
+                        self.window.revise_selection()
+
+        with patch.object(self.window, "_ensure_role_model"):
+            with patch.object(
+                writer_qt, "write_from_prompt",
+                side_effect=lambda _engine, prompt: captured.setdefault("prompt", prompt),
+            ):
+                captured["task"](None)
+
+        self.assertIn("NOVEL WRITING GUIDE", captured["prompt"])
+        self.assertIn("Avoid ornamental prose.", captured["prompt"])
+        self.assertIn("Use straightforward prose.", captured["prompt"])
+
     def test_writer_exposes_one_automatic_write_action(self):
         self.assertEqual(self.window.write_button.text(), "Write")
         self.assertFalse(hasattr(self.window, "minimal_button"))
