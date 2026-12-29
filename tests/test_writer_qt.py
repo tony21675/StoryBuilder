@@ -246,6 +246,36 @@ class WriterQtTests(unittest.TestCase):
         self.assertIn("Avoid ornamental prose.", captured["prompt"])
         self.assertIn("Use straightforward prose.", captured["prompt"])
 
+    def test_mainframe_qwen_option_requires_local_credentials_and_saves_role(self):
+        with patch.object(writer_qt.WriterEngine, "available_models", return_value=[]):
+            with patch.object(writer_qt, "mainframe_model_is_configured", return_value=True):
+                with patch.object(
+                    writer_qt.MainframeModelConfig, "load",
+                    return_value=SimpleNamespace(model_id="qwen"),
+                ):
+                    self.window.refresh_models()
+        label = "Mainframe · Qwen [qwen]"
+        self.assertIn(label, self.window.models)
+        self.assertEqual(self.window.models[label], "mainframe:qwen")
+        self.window.writer_picker.setCurrentText(label)
+        self.window.planner_picker.setCurrentText(label)
+        with patch.object(writer_qt, "save_model_roles") as save_roles:
+            self.window.save_model_roles()
+        save_roles.assert_called_once_with(planner="mainframe:qwen", writer="mainframe:qwen")
+
+    def test_prompt_trace_records_mainframe_model_selection_as_remote_identifier(self):
+        self.window.novel_picker.setCurrentText(self.package.name)
+        with patch.object(writer_qt, "load_prompt_trace_enabled", return_value=True):
+            trace = self.window._start_prompt_trace(
+                "A controlled test prompt.",
+                model_path="mainframe:qwen",
+                attach=False,
+                chapter_number=1,
+                scene_number=1,
+            )
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.data["model_requested"], "mainframe:qwen")
+
     def test_writer_exposes_one_automatic_write_action(self):
         self.assertEqual(self.window.write_button.text(), "Write")
         self.assertFalse(hasattr(self.window, "minimal_button"))
