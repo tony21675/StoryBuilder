@@ -10,7 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from builder.writer_engine import GenerationInterrupted, WriterEngine
-
+from builder.mainframe_model import (
+    MainframeModelEngine,
+    is_mainframe_model_selection,
+    selected_mainframe_model_id,
+)
 
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
 OPENROUTER_CHAT_URL = f"{OPENROUTER_API_BASE}/chat/completions"
@@ -630,9 +634,11 @@ class RoutedWriterEngine:
         self,
         local_engine: WriterEngine | None = None,
         remote_engine: OpenRouterEngine | None = None,
+        mainframe_engine: MainframeModelEngine | None = None,
     ) -> None:
         self.local_engine = local_engine or WriterEngine()
         self.remote_engine = remote_engine or OpenRouterEngine()
+        self.mainframe_engine = mainframe_engine or MainframeModelEngine()
         self.active_backend: str | None = None
         self.active_selection: str | Path | None = None
 
@@ -642,12 +648,16 @@ class RoutedWriterEngine:
             return self.remote_engine.child
         if self.active_backend == "local":
             return self.local_engine.child
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.child
         return None
 
     @property
     def model_path(self):
         if self.active_backend == "local":
             return self.local_engine.model_path
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.model_path
         return None
 
     @property
@@ -656,6 +666,8 @@ class RoutedWriterEngine:
             return self.remote_engine.system_prompt
         if self.active_backend == "local":
             return self.local_engine.system_prompt
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.system_prompt
         return ""
 
     @property
@@ -664,6 +676,8 @@ class RoutedWriterEngine:
             return self.remote_engine.started_at
         if self.active_backend == "local":
             return self.local_engine.started_at
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.started_at
         return None
 
     def start(self, model_selection: str | Path, system_prompt: str = "") -> None:
@@ -672,11 +686,20 @@ class RoutedWriterEngine:
             # Validate/configure remote access before stopping a working local session.
             self.remote_engine.start(model_id, system_prompt=system_prompt)
             self.local_engine.stop()
+            self.mainframe_engine.stop()
             self.active_backend = "openrouter"
+        elif is_mainframe_model_selection(model_selection):
+            model_id = selected_mainframe_model_id(str(model_selection))
+            # Keep existing sessions intact unless the SSH-forwarded model is ready.
+            self.mainframe_engine.start(model_id, system_prompt=system_prompt)
+            self.local_engine.stop()
+            self.remote_engine.stop()
+            self.active_backend = "mainframe"
         else:
-            # Likewise, keep the remote session available if local startup fails.
+            # Likewise, keep remote sessions available if local startup fails.
             self.local_engine.start(model_selection, system_prompt=system_prompt)
             self.remote_engine.stop()
+            self.mainframe_engine.stop()
             self.active_backend = "local"
         self.active_selection = model_selection
 
@@ -685,6 +708,8 @@ class RoutedWriterEngine:
             return self.remote_engine.generate(prompt, timeout=timeout, on_delta=on_delta)
         if self.active_backend == "local":
             return self.local_engine.generate(prompt, timeout=timeout, on_delta=on_delta)
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.generate(prompt, timeout=timeout, on_delta=on_delta)
         raise RuntimeError("No model is loaded. Select and load a Planner or Writer model first.")
 
     def clear_context(self, timeout: int = 30) -> None:
@@ -692,6 +717,8 @@ class RoutedWriterEngine:
             self.remote_engine.clear_context(timeout=timeout)
         elif self.active_backend == "local":
             self.local_engine.clear_context(timeout=timeout)
+        elif self.active_backend == "mainframe":
+            self.mainframe_engine.clear_context(timeout=timeout)
         else:
             raise RuntimeError("No model is loaded.")
 
@@ -700,15 +727,20 @@ class RoutedWriterEngine:
             return self.remote_engine.interrupt_generation()
         if self.active_backend == "local":
             return self.local_engine.interrupt_generation()
+        if self.active_backend == "mainframe":
+            return self.mainframe_engine.interrupt_generation()
         return True
 
     def stop(self) -> None:
         try:
             self.remote_engine.stop()
         finally:
-            self.local_engine.stop()
-            self.active_backend = None
-            self.active_selection = None
+            try:
+                self.mainframe_engine.stop()
+            finally:
+                self.local_engine.stop()
+                self.active_backend = None
+                self.active_selection = None
 
     def reset_context(self, model_selection: str | Path, system_prompt: str) -> None:
         self.start(model_selection, system_prompt)
@@ -718,6 +750,8 @@ class RoutedWriterEngine:
             self.remote_engine.attach_prompt_trace(trace, role=role)
         elif self.active_backend == "local":
             self.local_engine.attach_prompt_trace(trace, role=role)
+        elif self.active_backend == "mainframe":
+            self.mainframe_engine.attach_prompt_trace(trace, role=role)
 
     def detach_prompt_trace(self, trace) -> None:
         self.local_engine.detach_prompt_trace(trace)
