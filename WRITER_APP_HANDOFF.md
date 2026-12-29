@@ -195,4 +195,11 @@ Write, Rewrite Scene, and Continue all use the same automatic context builder. F
 Automatic context does not dump every character card, every location, or the full Story Bible into every prompt. The Planner workflow is unchanged. Prompt traces continue to capture the assembled prompt locally for troubleshooting, with upload remaining manual.
 
 Regression coverage checks that the UI exposes only the single Write action, that Automatic retains novel guidance and relevant canon/relationships/character/location references, that unrelated character and location records are not pulled into the scene, and that Author's Direction and one-scene scope remain intact.
+## Live Writer validation and central-inference blocker (December 29, 2026)
+
+A controlled, no-save opening-scene validation case is maintained in the novel repository at `WRITER_LIVE_VALIDATION.md`. It isolates the manuscript Writer from the Planner and tests the opening of Chapter 1, Scene 1 with Tiffany, Maya, and Chloe as the only selected cast. It includes a fixed prompt, review criteria, and run-record fields. No generated output is to be saved or accepted automatically.
+
+**The live model run has not yet been performed.** Review of the current `RoutedWriterEngine` shows only two backends: local `llama.cpp` on the computer running StoryBuilder, and OpenRouter. There is no mainframe HTTP inference backend in the Writer yet. Pointing `STORY_MODELS_DIR` at a network share would still run inference on the laptop and could transfer model pages over Wi-Fi; it is not central inference.
+
+Before claiming that Laptop 3 or Laptop 5 uses the mainframe model, establish a secure, authenticated client route to the mainframe's approved model API, confirm the API contract and model(s) available for both Planner and Writer roles, and test the route without exposing a bare model port to the LAN or public internet. Do not use OpenRouter for this novel test without the author's explicit approval. Do not deploy to either laptop or change the mainframe listener as part of this preparation.
 
