@@ -62,13 +62,13 @@ class WriterInstructionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             package = Path(temp_dir)
             self.assertEqual(load_novel_writing_guide(package), "")
-            (package / "WRITING_GUIDE.md").write_bytes(b"\\xff\\xfe\\xff")
+            (package / "WRITING_GUIDE.md").write_bytes(bytes([255, 254, 255]))
             self.assertEqual(load_novel_writing_guide(package), "")
 
     def test_novel_context_includes_writing_guide_separately_from_preferences(self):
         context = build_novel_writing_context(
             {"writing_preferences": "Keep the opening relaxed."},
-            writing_guide="# Writing Guide\\n\\nAvoid ornamental prose.",
+            writing_guide="# Writing Guide\n\nAvoid ornamental prose.",
         )
         self.assertIn("NOVEL WRITING GUIDE", context)
         self.assertIn("Avoid ornamental prose.", context)
