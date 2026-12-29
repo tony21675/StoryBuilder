@@ -151,6 +151,10 @@ class PromptTrace:
             return "state_evidence_analysis"
         if first_line.startswith("You are a delta auditor for character knowledge"):
             return "state_knowledge_audit"
+        if first_line.startswith("You are StoryBuilder's scene planner"):
+            return "scene_planner"
+        if first_line.startswith("You are StoryBuilder's manuscript-writing assistant"):
+            return "scene_writer"
         if is_primary:
             return "scene_writer"
         if first_line.startswith("Review original idea/state"):
