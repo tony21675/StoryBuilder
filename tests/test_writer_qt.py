@@ -195,6 +195,19 @@ class WriterQtTests(unittest.TestCase):
         self.assertEqual(self.window.loaded_model, model)
         self.assertEqual(self.window.loaded_system_prompt, build_planner_system_prompt())
 
+    def test_prompt_trace_captures_role_prompt_when_model_path_is_explicit(self):
+        with patch.object(writer_qt, "load_prompt_trace_enabled", return_value=True):
+            trace = self.window._start_prompt_trace(
+                "planner input",
+                model_path=Path("/models/qwen.gguf"),
+                attach=False,
+                role="scene_planner",
+            )
+        self.assertIsNotNone(trace)
+        saved = trace.data["system_prompts"][trace.primary_system_prompt_id]
+        self.assertEqual(saved["content"], build_planner_system_prompt())
+        self.assertEqual(saved["role"], "scene_planner")
+
     def test_writer_context_uses_resolved_scene_for_author_required_beats(self):
         self.window.novel_picker.setCurrentText(self.package.name)
         self.window.chapter_picker.setCurrentText("Chapter 01")
