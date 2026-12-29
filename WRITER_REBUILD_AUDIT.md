@@ -150,3 +150,10 @@ On December 29, 2026, the first focused repair was committed on `main`:
 - Preserved legacy Tkinter helper behavior by making the new system prompt parameter optional.
 
 New tests cover system-prompt behavior, Planner/Writer separation, Minimal-path guidance, local session isolation, and prompt trace accuracy. Test execution and live desktop validation are still required before this repair can be called complete.
+
+
+## 8. Verification result
+
+GitHub Actions **StoryBuilder checks #918** passed on December 29, 2026. It compiled the application and builder modules and ran **820 unit tests**, including the newly added Writer instruction, context isolation, and prompt-trace tests. Result: `OK`.
+
+Live desktop generation with the installed local models remains outstanding. Do not treat CI success as desktop validation.
