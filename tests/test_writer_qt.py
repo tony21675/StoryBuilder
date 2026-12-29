@@ -148,6 +148,10 @@ class WriterQtTests(unittest.TestCase):
         self.window.novel_picker.setCurrentText(self.package.name)
         self.window.chapter_picker.setCurrentText("Chapter 01")
         self.window.scene_picker.setCurrentText("Scene 01")
+        (self.package / "WRITING_GUIDE.md").write_text(
+            "# Taken at Dusk Writing Guide\\n\\nKeep the prose natural and grounded.",
+            encoding="utf-8",
+        )
         with patch.object(
             writer_qt, "load_story_bible",
             return_value={
@@ -185,6 +189,8 @@ class WriterQtTests(unittest.TestCase):
                 "Chapter 01, Scene 01\nBeth arrives at Westfield High for a normal school day.",
             )
         self.assertIn("Use straightforward, natural prose.", prompt)
+        self.assertIn("NOVEL WRITING GUIDE", prompt)
+        self.assertIn("Keep the prose natural and grounded.", prompt)
         self.assertIn("Crime guidance:", prompt)
         self.assertIn("Gritty", prompt)
         self.assertIn("FIXED CANON", prompt)
