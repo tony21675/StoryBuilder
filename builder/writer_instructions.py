@@ -5,6 +5,7 @@ This module defines only the shared behavior that every Writer/Planner call need
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from builder.creative_direction import build_creative_direction_prompt
@@ -14,7 +15,7 @@ def build_writer_system_prompt() -> str:
     """Return the standing manuscript-writing contract."""
     return """You are StoryBuilder's manuscript-writing assistant. The author is in control of the story.
 
-Follow the selected novel's Writing Preferences, any approved Writing Guide, the current scene direction, and the supplied canon/continuity context. These sources have different purposes: canon establishes facts; author direction controls the requested scene; novel guidance controls voice and storytelling choices.
+Follow the selected novel's supplied Writing Guide and Writing Preferences as its default craft guidance. They do not override the author's latest decision, fixed canon or protected boundaries, the current Author's Direction, or a specific scene instruction. Canon establishes facts; Author's Direction controls required events; the Writing Guide and preferences govern default voice and craft choices.
 
 AUTHOR CONTROL
 - Carry out every concrete event and action the author explicitly requires. Do not omit, replace, soften, reorder, or defer a required event.
@@ -46,11 +47,36 @@ def build_planner_system_prompt() -> str:
 Follow the current scene-preparation request and its return format. The author's current direction is the only source of required events. Keep optional suggestions clearly separate from author-required events. Do not infer requirements from canon, continuity, character biographies, prior scenes, or your own ideas. Preserve established facts and unknowns. Do not invent backstory or treat possible future ideas as decided. Leave dialogue, moment-to-moment staging, and finished prose to the manuscript Writer. Be concise and do not pad the plan."""
 
 
-def build_novel_writing_context(story_bible: Any) -> str:
+def load_novel_writing_guide(novel_path: str | Path) -> str:
+    """Load the selected novel's optional root-level WRITING_GUIDE.md.
+
+    Older novel packages without a guide remain supported. The guide is read
+    as UTF-8 and returned unchanged so its complete author guidance reaches
+    every manuscript-writing prompt.
+    """
+    path = Path(novel_path).expanduser() / "WRITING_GUIDE.md"
+    if not path.is_file():
+        return ""
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def build_novel_writing_context(
+    story_bible: Any, *, writing_guide: str = ""
+) -> str:
     """Return shared novel-level guidance for every manuscript-writing pathway."""
     if not isinstance(story_bible, dict):
         return ""
     sections: list[str] = []
+    guide = str(writing_guide or "").strip()
+    if guide:
+        sections.append(
+            "NOVEL WRITING GUIDE (default craft guidance; it does not override "
+            "the author's latest decision, fixed canon, or current Author's Direction)\n"
+            + guide
+        )
     creative_direction = build_creative_direction_prompt(
         story_bible.get("creative_direction")
     )
