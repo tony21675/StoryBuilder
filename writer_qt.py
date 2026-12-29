@@ -32,7 +32,6 @@ from builder.character_context import (
     load_character_card_names, build_character_card_context_prompt,
     build_scene_cast_boundary_prompt, build_story_bible_reference_context
 )
-from builder.creative_direction import build_creative_direction_prompt
 from builder.continuity_context import select_relevant_locations
 from builder.writer_continuity import build_previous_scene_context_prompt
 from builder.scene_handoff import (
@@ -56,6 +55,11 @@ from builder.writer_helpers import (
     build_single_scene_scope_prompt, build_rewrite_scene_prompt, build_continue_prompt,
     build_revision_prompt, build_location_context_prompt,
     resolve_generation_scene_destination,
+)
+from builder.writer_instructions import (
+    build_novel_writing_context,
+    build_planner_system_prompt,
+    build_writer_system_prompt,
 )
 
 
@@ -215,6 +219,7 @@ class WriterQtWindow(QMainWindow):
         self.engine = RoutedWriterEngine()
         self.models: dict[str, Path | str] = {}
         self.loaded_model: Path | str | None = None
+        self.loaded_system_prompt: str | None = None
         self.novel_packages: dict[str, Path] = {}
         self.chapter_numbers: dict[str, int] = {}
         self.scene_files: dict[str, Path] = {}
@@ -581,11 +586,37 @@ class WriterQtWindow(QMainWindow):
         if model is None or self.busy:
             return
         def work(_emit):
-            load_model_for_writing(self.engine, model)
-            self.loaded_model = model
+            self._ensure_role_model(model, "writer")
             return model
         self._task_kind = "load"
         self.run_task(work, label=f"Loading writing model: {model}")
+
+    def _ensure_role_model(self, model: Path | str, role: str) -> None:
+        """Load the correct role prompt and start each task with a clean context."""
+        if role == "planner":
+            system_prompt = build_planner_system_prompt()
+        elif role == "writer":
+            system_prompt = build_writer_system_prompt()
+        else:
+            raise ValueError(f"Unsupported model role: {role!r}")
+
+        needs_load = (
+            self.loaded_model != model
+            or self.loaded_system_prompt != system_prompt
+            or not self._engine_ready()
+        )
+        if needs_load:
+            self.loaded_model = None
+            self.loaded_system_prompt = None
+            load_model_for_writing(
+                self.engine, model, system_prompt=system_prompt
+            )
+            self.loaded_model = model
+            self.loaded_system_prompt = system_prompt
+        else:
+            # A new task gets only the explicitly assembled prompt, never hidden
+            # conversational residue from a previous scene or selected novel.
+            self.engine.clear_context()
 
     def selected_model(self, role: str):
         picker = self.planner_picker if role == "planner" else self.writer_picker
@@ -652,6 +683,7 @@ class WriterQtWindow(QMainWindow):
             )
             if self._scene_state_reset_error:
                 self.loaded_model = None
+                self.loaded_system_prompt = None
                 self.model_status.setText("Model session reset failed. Reload the model before writing again.")
             self._scene_state_reset_error = None
             error_title = "Scene ending-state update failed"
@@ -697,6 +729,7 @@ class WriterQtWindow(QMainWindow):
             self.output_editor.setPlainText(getattr(self, "_generation_original", ""))
         self.busy = False
         self.loaded_model = None
+        self.loaded_system_prompt = None
         self.model_status.setText("Stopped. Model will reload on the next task.")
         if kind == "scene_state":
             novel_name, chapter, scene = self._saved_scene_state_target or ("Novel", 1, 1)
@@ -1198,9 +1231,7 @@ class WriterQtWindow(QMainWindow):
         def work(_emit):
             trace_attached = False
             try:
-                if self.loaded_model != planner or not self._engine_ready():
-                    load_model_for_writing(self.engine, planner)
-                    self.loaded_model = planner
+                self._ensure_role_model(planner, "planner")
                 if planner_trace is not None:
                     try:
                         self.engine.attach_prompt_trace(planner_trace, role="scene_planner")
@@ -1213,6 +1244,8 @@ class WriterQtWindow(QMainWindow):
                 try:
                     self.engine.clear_context()
                 except Exception as exc:
+                    self.loaded_model = None
+                    self.loaded_system_prompt = None
                     if planner_trace is not None:
                         planner_trace.record_event(
                             "planner_context_reset_failed", error=str(exc)
@@ -1247,11 +1280,6 @@ class WriterQtWindow(QMainWindow):
         author_direction = self._author_required_direction_for_current_scene(destination)
         scene_cast = self._active_cast(destination)
 
-        if profile == "minimal":
-            prompt = build_scene_cast_boundary_prompt(prompt, scene_cast)
-            prompt = build_author_required_direction_prompt(prompt, author_direction)
-            return build_single_scene_scope_prompt(prompt, chapter, scene)
-
         name = self.novel_picker.currentText()
         path = self.novel_packages.get(name)
         if path is None:
@@ -1261,12 +1289,16 @@ class WriterQtWindow(QMainWindow):
 
         bible = load_story_bible(path)
         sections = [prompt]
-        creative = build_creative_direction_prompt(bible.get("creative_direction"))
-        if creative:
-            sections.append(creative)
-        preferences = bible.get("writing_preferences")
-        if isinstance(preferences, str) and preferences.strip():
-            sections.append("HOW THIS NOVEL SHOULD READ\n" + preferences.strip())
+        novel_guidance = build_novel_writing_context(bible)
+        if novel_guidance:
+            sections.append(novel_guidance)
+        # Minimal is a context-size preference, not permission to discard the
+        # novel's voice, audience, content boundaries, or author-approved prose rules.
+        if profile == "minimal":
+            prompt = build_scene_cast_boundary_prompt("\n\n".join(sections), scene_cast)
+            prompt = build_author_required_direction_prompt(prompt, author_direction)
+            return build_single_scene_scope_prompt(prompt, chapter, scene)
+
         comprehensive = profile == "full"
         references = build_story_bible_reference_context(bible, comprehensive=comprehensive)
         if references:
@@ -1399,9 +1431,9 @@ class WriterQtWindow(QMainWindow):
                     prompt, _selected_locations = build_location_context_prompt(
                         prompt, locations, selected
                     )
-                creative = build_creative_direction_prompt(bible.get("creative_direction"))
-                if creative:
-                    prompt = prompt + "\n\n" + creative
+                novel_guidance = build_novel_writing_context(bible)
+                if novel_guidance:
+                    prompt = prompt + "\n\n" + novel_guidance
             except Exception as exc:
                 self._clear_revision_state()
                 self.error("Could not prepare revision context", str(exc))
@@ -1411,9 +1443,7 @@ class WriterQtWindow(QMainWindow):
         self.output_editor.setReadOnly(True)
 
         def work(_emit):
-            if self.loaded_model != writer or not self._engine_ready():
-                load_model_for_writing(self.engine, writer)
-                self.loaded_model = writer
+            self._ensure_role_model(writer, "writer")
             return write_from_prompt(self.engine, prompt)
 
         self.run_task(work, label=f"Revising selected passage with {writer}…")
@@ -1526,9 +1556,7 @@ class WriterQtWindow(QMainWindow):
             trace_status = "completed"
             trace_error = None
             try:
-                if self.loaded_model != writer or not self._engine_ready():
-                    load_model_for_writing(self.engine, writer)
-                    self.loaded_model = writer
+                self._ensure_role_model(writer, "writer")
                 if prompt_trace is not None:
                     try:
                         self.engine.attach_prompt_trace(prompt_trace, role="scene_writer")
@@ -1536,8 +1564,6 @@ class WriterQtWindow(QMainWindow):
                         prompt_trace.record_event(
                             "trace_attach_failed", role="scene_writer", error=str(exc)
                         )
-                if mode == "rewrite":
-                    self.engine.clear_context()
                 return write_from_prompt(self.engine, prompt, on_delta=emit)
             except GenerationInterrupted as exc:
                 trace_status = "interrupted"
@@ -1582,6 +1608,7 @@ class WriterQtWindow(QMainWindow):
             if reset_error:
                 message += " The model session could not be cleared after the state update; reload the model before writing again."
                 self.loaded_model = None
+                self.loaded_system_prompt = None
             self.status.setText(message)
             self._scene_state_reset_error = None
         elif kind == "scene_handoff":
