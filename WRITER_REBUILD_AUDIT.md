@@ -121,3 +121,17 @@ The older section of `WRITER_APP_HANDOFF.md` says the Planner receives the novel
 ## 6. Audit status
 
 This is the initial audit baseline. The next implementation work should address the instruction architecture and context isolation before adding more UI features. Preserve the known-good Writer and existing story packages until the rebuilt PySide6 workflow passes automated tests and live desktop verification.
+
+
+## 7. First repair implemented
+
+On December 29, 2026, the first focused repair was committed on `main`:
+
+- Added separate standing system contracts for the Planner and Writer.
+- Added shared assembly of the novel's Creative Direction and full writing preferences.
+- PySide6 tasks now clear the local model conversation before independent tasks; changing model roles restarts the selected model with the correct role prompt.
+- Minimal context now retains novel writing preferences and Creative Direction.
+- AI passage revisions now receive the same novel writing guidance as scene writing.
+- Preserved legacy Tkinter helper behavior by making the new system prompt parameter optional.
+
+New tests cover system-prompt behavior, Planner/Writer separation, Minimal-path guidance, and local session isolation. Test execution and live desktop validation are still required before this repair can be called complete.
