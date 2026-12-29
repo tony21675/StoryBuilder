@@ -58,6 +58,7 @@ from builder.writer_helpers import (
 )
 from builder.writer_instructions import (
     build_novel_writing_context,
+    load_novel_writing_guide,
     build_planner_system_prompt,
     build_writer_system_prompt,
 )
@@ -1295,7 +1296,9 @@ class WriterQtWindow(QMainWindow):
 
         bible = load_story_bible(path)
         sections = [prompt]
-        novel_guidance = build_novel_writing_context(bible)
+        novel_guidance = build_novel_writing_context(
+            bible, writing_guide=load_novel_writing_guide(path)
+        )
         if novel_guidance:
             sections.append(novel_guidance)
         # Automatic context is relevance-based: keep canon available, then add
@@ -1430,7 +1433,9 @@ class WriterQtWindow(QMainWindow):
                     prompt, _selected_locations = build_location_context_prompt(
                         prompt, locations, selected
                     )
-                novel_guidance = build_novel_writing_context(bible)
+                novel_guidance = build_novel_writing_context(
+                    bible, writing_guide=load_novel_writing_guide(novel)
+                )
                 if novel_guidance:
                     prompt = prompt + "\n\n" + novel_guidance
             except Exception as exc:
