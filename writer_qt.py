@@ -347,14 +347,16 @@ class WriterQtWindow(QMainWindow):
         page.addWidget(prompt_split, 1)
 
         controls = QHBoxLayout()
-        self.write_button = QPushButton("Write (Balanced)")
-        self.minimal_button = QPushButton("Test Minimal Prompt")
-        self.full_button = QPushButton("Write Full Context")
+        self.write_button = QPushButton("Write")
+        self.write_button.setToolTip(
+            "Automatically include the novel guide and the scene-relevant canon, "
+            "characters, locations, and continuity."
+        )
         self.rewrite_button = QPushButton("Rewrite Scene")
         self.continue_button = QPushButton("Continue")
         self.stop_button = QPushButton("Stop")
         self.new_session_button = QPushButton("New Session")
-        for button in (self.write_button, self.minimal_button, self.full_button, self.rewrite_button, self.continue_button, self.stop_button, self.new_session_button):
+        for button in (self.write_button, self.rewrite_button, self.continue_button, self.stop_button, self.new_session_button):
             controls.addWidget(button)
         page.addLayout(controls)
 
@@ -400,9 +402,7 @@ class WriterQtWindow(QMainWindow):
         self.scene_picker.currentTextChanged.connect(self.update_controls)
         self.cast_button.clicked.connect(self.choose_scene_cast)
         self.prepare_button.clicked.connect(self.prepare_scene)
-        self.write_button.clicked.connect(lambda: self.write("balanced"))
-        self.minimal_button.clicked.connect(lambda: self.write("minimal"))
-        self.full_button.clicked.connect(lambda: self.write("full"))
+        self.write_button.clicked.connect(self.write)
         self.rewrite_button.clicked.connect(self.rewrite_scene)
         self.continue_button.clicked.connect(self.continue_writing)
         self.stop_button.clicked.connect(self.stop_task)
@@ -1274,7 +1274,7 @@ class WriterQtWindow(QMainWindow):
         except Exception:
             return False
 
-    def _writer_context(self, prompt: str, profile: str):
+    def _writer_context(self, prompt: str):
         selected_chapter = self.chapter_numbers.get(self.chapter_picker.currentText())
         destination = resolve_generation_scene_destination(
             prompt, selected_chapter, self.scene_picker.currentText()
@@ -1298,29 +1298,22 @@ class WriterQtWindow(QMainWindow):
         novel_guidance = build_novel_writing_context(bible)
         if novel_guidance:
             sections.append(novel_guidance)
-        # Minimal is a context-size preference, not permission to discard the
-        # novel's voice, audience, content boundaries, or author-approved prose rules.
-        if profile == "minimal":
-            prompt = build_scene_cast_boundary_prompt("\n\n".join(sections), scene_cast)
-            prompt = build_author_required_direction_prompt(prompt, author_direction)
-            return build_single_scene_scope_prompt(prompt, chapter, scene)
-
-        comprehensive = profile == "full"
-        references = build_story_bible_reference_context(bible, comprehensive=comprehensive)
+        # Automatic context is relevance-based: keep canon available, then add
+        # only the character and location references that fit this scene.
+        references = build_story_bible_reference_context(bible)
         if references:
             sections.append(references)
         supporting = prompt + "\n" + author_direction
         character_context = build_character_card_context_prompt(
             path, bible, "", supporting_text=supporting,
-            include_all=comprehensive and scene_cast is None,
-            compact=not comprehensive, comprehensive=comprehensive,
-            selected_names=scene_cast, scene_focused=not comprehensive,
+            compact=True,
+            selected_names=scene_cast, scene_focused=True,
         )
         if character_context:
             sections.append(character_context)
         locations = bible.get("locations", {})
         if isinstance(locations, dict):
-            relevant = locations if comprehensive else select_relevant_locations(locations, "", supporting)
+            relevant = select_relevant_locations(locations, "", supporting)
             if relevant:
                 lines = ["RELEVANT SAVED LOCATIONS"]
                 for location, detail in relevant.items():
@@ -1330,7 +1323,7 @@ class WriterQtWindow(QMainWindow):
             try:
                 prior = build_previous_scene_context_prompt(
                     "", path, chapter, scene,
-                    max_chars=None if comprehensive else 1400,
+                    max_chars=1400,
                 )
                 if prior.strip():
                     sections.append(prior)
@@ -1352,14 +1345,14 @@ class WriterQtWindow(QMainWindow):
             return None
         return list(self.scene_cast)
 
-    def write(self, profile="balanced"):
+    def write(self):
         if self.busy:
             return
         raw = self.prompt_editor.toPlainText().strip()
         if not raw:
             self.info("Add a prompt", "Enter or prepare a scene direction first.")
             return
-        prompt = self._writer_context(raw, profile)
+        prompt = self._writer_context(raw)
         mode = "write"
         self._start_generation(prompt, mode)
 
@@ -1374,7 +1367,7 @@ class WriterQtWindow(QMainWindow):
         if not self.confirm("Rewrite current scene?", "The output editor will be replaced only after you confirm. Saved manuscript files are not changed."):
             return
         rewrite_prompt = build_rewrite_scene_prompt(prompt, self.author_direction.toPlainText())
-        self._start_generation(self._writer_context(rewrite_prompt, "balanced"), "rewrite")
+        self._start_generation(self._writer_context(rewrite_prompt), "rewrite")
 
     def continue_writing(self):
         if self.busy:
@@ -1384,7 +1377,7 @@ class WriterQtWindow(QMainWindow):
             self.info("Nothing to continue", "Write or open a passage first.")
             return
         prompt = build_continue_prompt(old)
-        self._start_generation(self._writer_context(prompt, "balanced"), "continue")
+        self._start_generation(self._writer_context(prompt), "continue")
 
     def revise_selection(self):
         """Revise or exactly replace only the currently selected manuscript passage."""
@@ -2213,7 +2206,7 @@ class WriterQtWindow(QMainWindow):
 
     def update_controls(self, *_):
         idle = not self.busy
-        for widget in (self.planner_picker, self.writer_picker, self.refresh_models_button, self.openrouter_settings_button, self.refresh_novels_button, self.sync_novel_button, self.novel_picker, self.chapter_picker, self.scene_picker, self.new_chapter_button, self.cast_button, self.prepare_button, self.write_button, self.minimal_button, self.full_button, self.rewrite_button, self.continue_button, self.new_session_button, self.upload_trace_button, self.open_button, self.save_button, self.save_as_button, self.save_new_scene_button, self.save_scene_button, self.assemble_chapter_button, self.assemble_novel_button, self.revise_button, self.check_draft_button):
+        for widget in (self.planner_picker, self.writer_picker, self.refresh_models_button, self.openrouter_settings_button, self.refresh_novels_button, self.sync_novel_button, self.novel_picker, self.chapter_picker, self.scene_picker, self.new_chapter_button, self.cast_button, self.prepare_button, self.write_button, self.rewrite_button, self.continue_button, self.new_session_button, self.upload_trace_button, self.open_button, self.save_button, self.save_as_button, self.save_new_scene_button, self.save_scene_button, self.assemble_chapter_button, self.assemble_novel_button, self.revise_button, self.check_draft_button):
             widget.setEnabled(idle)
         self.load_writer_button.setEnabled(idle and self.selected_model("writer") is not None)
         self.stop_button.setEnabled(self.busy and getattr(self, "_task_kind", "") != "openrouter_refresh")
@@ -2237,8 +2230,7 @@ class WriterQtWindow(QMainWindow):
         self.assemble_novel_button.setEnabled(idle and bool(self.novel_packages.get(self.novel_picker.currentText())))
         self.prepare_button.setEnabled(idle and self.selected_model("planner") is not None and bool(self.novel_picker.currentText()))
         self.write_button.setEnabled(idle and self.selected_model("writer") is not None)
-        self.minimal_button.setEnabled(idle and self.selected_model("writer") is not None)
-        self.full_button.setEnabled(idle and self.selected_model("writer") is not None)
+
         self.rewrite_button.setEnabled(idle and self.selected_model("writer") is not None)
         self.continue_button.setEnabled(idle and self.selected_model("writer") is not None)
         self.revise_button.setEnabled(idle)
